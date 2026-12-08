@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Aim Trainer</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#111823;
+    --line:#1e2a3a;
+    --text:#e7eef7;
+    --muted:#7f8fa3;
+    --accent:#38e08b;
+    --accent-dim:#1f6b47;
+    --miss:#ff5d6c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%, #16202e 0%, var(--bg) 60%);
+    color:var(--text);
+    font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    overflow:hidden;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:manipulation;
+  }
+  #app{
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #hud{
+    display:flex;
+    gap:6px;
+    padding:10px 10px 8px;
+    justify-content:space-between;
+  }
+  .stat{
+    flex:1;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:6px 8px;
+    text-align:center;
+    min-width:0;
+  }
+  .stat .label{
+    display:block;
+    font-size:10px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .stat .value{
+    display:block;
+    font-size:clamp(15px,4.2vw,22px);
+    font-weight:700;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  #timerbar{
+    height:4px;
+    margin:0 10px 8px;
+    background:var(--line);
+    border-radius:99px;
+    overflow:hidden;
+  }
+  #timerfill{
+    display:block;
+    height:100%;
+    width:100%;
+    background:linear-gradient(90deg,var(--accent),#5ad1ff);
+    transform-origin:left center;
+    transform:scaleX(1);
+  }
+  #arena{
+    position:relative;
+    flex:1;
+    margin:0 10px 10px;
+    border-radius:16px;
+    border:1px solid var(--line);
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0)),
+      repeating-linear-gradient(0deg,transparent 0 39px,rgba(255,255,255,.022) 39px 40px),
+      repeating-linear-gradient(90deg,transparent 0 39px,rgba(255,255,255,.022) 39px 40px),
+      #0d141d;
+    overflow:hidden;
+    cursor:crosshair;
+    touch-action:none;
+  }
+  #target{
+    position:absolute;
+    left:0;top:0;
+    width:clamp(46px,11vmin,84px);
+    aspect-ratio:1/1;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 32%, #ffffff 0 8%, var(--accent) 9% 44%, var(--accent-dim) 45% 62%, #0e3a27 63% 100%);
+    box-shadow:0 0 0 2px rgba(56,224,139,.35), 0 0 26px rgba(56,224,139,.45);
+    display:none;
+    will-change:transform;
+    animation:pop .12s ease-out;
+  }
+  #target.on{display:block}
+  @keyframes pop{
+    from{transform:scale(.55);opacity:.4}
+    to{transform:scale(1);opacity:1}
+  }
+  .ripple{
+    position:absolute;
+    width:14px;height:14px;
+    margin:-7px 0 0 -7px;
+    border-radius:50%;
+    pointer-events:none;
+    border:2px solid var(--accent);
+    animation:ripple .38s ease-out forwards;
+  }
+  .ripple.miss{border-color:var(--miss)}
+  @keyframes ripple{
+    to{transform:scale(4.2);opacity:0}
+  }
+  #overlay{
+    position:fixed;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    background:rgba(6,10,15,.82);
+    backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);
+    z-index:10;
+  }
+  #overlay.hide{display:none}
+  .card{
+    width:min(420px,100%);
+    background:linear-gradient(180deg,#141d29,#101823);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:22px 20px;
+    text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);
+  }
+  h1{
+    font-size:clamp(22px,6vw,28px);
+    margin:0 0 6px;
+    letter-spacing:-.01em;
+  }
+  h1 span{color:var(--accent)}
+  .sub{
+    color:var(--muted);
+    font-size:14px;
+    margin:0 0 18px;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+    margin:0 0 18px;
+  }
+  .box{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:10px 8px;
+  }
+  .box b{
+    display:block;
+    font-size:clamp(17px,5vw,22px);
+    font-variant-numeric:tabular-nums;
+  }
+  .box small{
+    display:block;
+    color:var(--muted);
+    font-size:10px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    margin-top:2px;
+  }
+  button{
+    width:100%;
+    font:inherit;
+    font-weight:700;
+    color:#04140c;
+    background:linear-gradient(180deg,#5ff0a4,#2fd07c);
+    border:0;
+    border-radius:12px;
+    padding:14px 18px;
+    cursor:pointer;
+    box-shadow:0 10px 24px rgba(47,208,124,.25);
+  }
+  button:active{transform:translateY(1px)}
+  .hint{
+    color:var(--muted);
+    font-size:12px;
+    margin:12px 0 0;
+  }
+  .newbest{
+    display:none;
+    color:var(--accent);
+    font-weight:700;
+    font-size:13px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    margin:0 0 12px;
+  }
+  .newbest.on{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="stat"><span class="label">Score</span><span class="value" id="score">0</span></div>
+    <div class="stat"><span class="label">Time</span><span class="value" id="time">30</span></div>
+    <div class="stat"><span class="label">Accuracy</span><span class="value" id="acc">100%</span></div>
+    <div class="stat"><span class="label">Best</span><span class="value" id="best">0</span></div>
+  </div>
+  <div id="timerbar"><i id="timerfill"></i></div>
+  <div id="arena">
+    <div id="target"></div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <h1 id="title">Aim <span>Trainer</span></h1>
+    <p class="sub" id="subtitle">30 seconds. Hit as many targets as you can.</p>
+    <p class="newbest" id="newbest">New best score</p>
+    <div class="grid" id="results" style="display:none">
+      <div class="box"><b id="rScore">0</b><small>Score</small></div>
+      <div class="box"><b id="rAcc">0%</b><small>Accuracy</small></div>
+      <div class="box"><b id="rHits">0</b><small>Hits</small></div>
+      <div class="box"><b id="rBest">0</b><small>Best</small></div>
+    </div>
+    <button id="startBtn">Start round</button>
+    <p class="hint" id="hint">Click or tap the green target. Misses lower your accuracy.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var ROUND_MS = 30000;
+  var HIT_BASE = 10;
+
+  var arena = document.getElementById("arena");
+  var target = document.getElementById("target");
+  var overlay = document.getElementById("overlay");
+  var startBtn = document.getElementById("startBtn");
+  var elScore = document.getElementById("score");
+  var elTime = document.getElementById("time");
+  var elAcc = document.getElementById("acc");
+  var elBest = document.getElementById("best");
+  var elFill = document.getElementById("timerfill");
+  var results = document.getElementById("results");
+  var title = document.getElementById("title");
+  var subtitle = document.getElementById("subtitle");
+  var hint = document.getElementById("hint");
+  var newbest = document.getElementById("newbest");
+
+  var KEY_BEST = "aimTrainer.best";
+  var KEY_BEST_ACC = "aimTrainer.bestAccuracy";
+
+  var store = {
+    get: function (k, d) {
+      try {
+        var v = window.localStorage.getItem(k);
+        return v === null ? d : v;
+      } catch (e) { return d; }
+    },
+    set: function (k, v) {
+      try { window.localStorage.setItem(k, String(v)); } catch (e) {}
+    }
+  };
+
+  var best = parseInt(store.get(KEY_BEST, "0"), 10) || 0;
+  var bestAcc = parseFloat(store.get(KEY_BEST_ACC, "0")) || 0;
+
+  var running = false;
+  var score = 0;
+  var hits = 0;
+  var misses = 0;
+  var streak = 0;
+  var endAt = 0;
+  var spawnAt = 0;
+  var lastCenter = null;
+  var ticker = null;
+  var targetW = 60;
+
+  function accuracy() {
+    var shots = hits + misses;
+    return shots ? (hits / shots) * 100 : 100;
+  }
+
+  function paintHud() {
+    elScore.textContent = score;
+    elAcc.textContent = Math.round(accuracy()) + "%";
+    elBest.textContent = best;
+  }
+
+  function sizeTarget() {
+    targetW = target.offsetWidth || 60;
+  }
+
+  function placeTarget() {
+    var w = arena.clientWidth;
+    var h = arena.clientHeight;
+    sizeTarget();
+    var maxX = Math.max(0, w - targetW);
+    var maxY = Math.max(0, h - targetW);
+    var minDist = Math.min(w, h) * 0.28;
+    var x = 0, y = 0, tries = 0;
+    do {
+      x = Math.random() * maxX;
+      y = Math.random() * maxY;
+      tries++;
+    } while (lastCenter && tries < 24 &&
+             Math.hypot(x + targetW / 2 - lastCenter.x, y + targetW / 2 - lastCenter.y) < minDist);
+    lastCenter = { x: x + targetW / 2, y: y + targetW / 2 };
+    target.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
+    target.classList.remove("on");
+    void target.offsetWidth;
+    target.classList.add("on");
+    spawnAt = performance.now();
+  }
+
+  function ripple(x, y, miss) {
+    var r = document.createElement("div");
+    r.className = "ripple" + (miss ? " miss" : "");
+    r.style.left = x + "px";
+    r.style.top = y + "px";
+    arena.appendChild(r);
+    setTimeout(function () { r.remove(); }, 420);
+  }
+
+  function tick() {
+    var left = endAt - performance.now();
+    if (left < 0) left = 0;
+    elTime.textContent = (left / 1000).toFixed(1);
+    elFill.style.transform = "scaleX(" + (left / ROUND_MS) + ")";
+    if (left <= 0) finish();
+  }
+
+  function start() {
+    running = true;
+    score = 0;
+    hits = 0;
+    misses = 0;
+    streak = 0;
+    lastCenter = null;
+    overlay.classList.add("hide");
+    paintHud();
+    elTime.textContent = "30.0";
+    elFill.style.transform = "scaleX(1)";
+    placeTarget();
+    endAt = performance.now() + ROUND_MS;
+    clearInterval(ticker);
+    ticker = setInterval(tick, 100);
+    tick();
+  }
+
+  function finish() {
+    running = false;
+    clearInterval(ticker);
+    target.classList.remove("on");
+    var acc = accuracy();
+    var isBest = score > best;
+    if (isBest) { best = score; store.set(KEY_BEST, best); }
+    if (acc > bestAcc) { bestAcc = acc; store.set(KEY_BEST_ACC, Math.round(acc)); }
+    paintHud();
+    title.innerHTML = "Round <span>over</span>";
+    subtitle.textContent = "Here is how you did.";
+    document.getElementById("rScore").textContent = score;
+    document.getElementById("rAcc").textContent = Math.round(acc) + "%";
+    document.getElementById("rHits").textContent = hits;
+    document.getElementById("rBest").textContent = best;
+    results.style.display = "grid";
+    newbest.classList.toggle("on", isBest && score > 0);
+    startBtn.textContent = "Play again";
+    hint.textContent = "Best accuracy so far: " + Math.round(bestAcc) + "%";
+    overlay.classList.remove("hide");
+  }
+
+  function shoot(ev) {
+    if (!running) return;
+    var rect = arena.getBoundingClientRect();
+    var x = ev.clientX - rect.left;
+    var y = ev.clientY - rect.top;
+    var onTarget = ev.target === target;
+    if (onTarget) {
+      var rt = performance.now() - spawnAt;
+      var bonus = Math.max(0, Math.round((900 - rt) / 90));
+      score += HIT_BASE + Math.min(bonus, 10);
+      hits++;
+      streak++;
+      ripple(x, y, false);
+      paintHud();
+      placeTarget();
+    } else {
+      misses++;
+      streak = 0;
+      ripple(x, y, true);
+      paintHud();
+    }
+  }
+
+  arena.addEventListener("pointerdown", function (ev) {
+    ev.preventDefault();
+    shoot(ev);
+  });
+  arena.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+
+  startBtn.addEventListener("click", start);
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" || ev.key === " ") {
+      if (!running) { ev.preventDefault(); start(); }
+    }
+  });
+
+  window.addEventListener("resize", function () {
+    if (running) placeTarget();
+  });
+
+  paintHud();
+})();
+</script>
+</body>
+</html>
